@@ -11,6 +11,8 @@ This can be avoid if options added into the Arktos-up.sh to not install the daem
     daemonset.extensions "virtlet" deleted
 
 #### 2. Build the vm runtime 
+The VM runtime build its docker images inside a docker container called virtlet-build. it dynamically load the dependencies into the <project dir>/vendor/github.com/ folder in the container and build. A success build will generate the vmruntime:latest docker image, as shown below. You can always tag it and publish with the build/cmd.sh tool as well。
+
     root@ip-172-31-11-43:/work/src/github.com/Mirantis/virtlet# ./build/cmd.sh build
     ...
 After a success build, check the latest runtime image:
@@ -25,6 +27,8 @@ After a success build, check the latest runtime image:
     export APPARMOR_ENABLED=true
 
 #### 4. Start the runtime docker containers
+The local, standlone runtime deployment starts three docker containers with the tool below:
+
     ./deploy/SetupVmruntime.sh start
 
     root@ip-172-31-11-43:/work/src/github.com/Mirantis/virtlet# docker ps
@@ -68,6 +72,11 @@ All runtime log files ( virtlet.log, libvirt.log and vms.log ) are redirected to
     NAME        HASHKEY              READY   STATUS    RESTARTS   AGE
     vmdefault   259581071025608557   0/1     Pending   0          7s
     vmdefault   259581071025608557   1/1     Running   0          7s
+
+# Trouble-shooting and debugging tools and tips
+#### The log files described in step 5 are the main trouble-shooting means at this moment. you can specify a higher logging level with VIRTLET_LOGLEVEL environment variable. The default is 3 which is good for most of cases.
+
+#### dmesg is often used for identify apparmor related issues especially you are adding new features. there should not be any "Denied" message related with virtlet, libvirt or VMS processes
 
 # Known issues
 Most of the issue we hit so far is with Apparmor, especially with the obsolete virtlet profiles. So running the vm runtime with APPARMOR_ENABLED flag is prefered so you won't need to deal with reset apparmor daemon.
