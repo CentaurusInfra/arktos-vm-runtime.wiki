@@ -74,9 +74,11 @@ All runtime log files ( virtlet.log, libvirt.log and vms.log ) are redirected to
     vmdefault   259581071025608557   1/1     Running   0          7s
 
 # Trouble-shooting and debugging tools and tips
-#### The log files described in step 5 are the main trouble-shooting means at this moment. you can specify a higher logging level with VIRTLET_LOGLEVEL environment variable. The default is 3 which is good for most of cases.
+#### Log files and logging level
+The log files described in step 5 are the main trouble-shooting means at this moment. you can specify a higher logging level with VIRTLET_LOGLEVEL environment variable. The default is 3 which is good for most of cases.
 
-#### dmesg is often used for identify apparmor related issues especially you are adding new features. there should not be any "Denied" message related with virtlet, libvirt or VMS processes
+#### dmesg
+dmesg is often used for identify apparmor related issues especially you are adding new features. there should not be any "Denied" message related with virtlet, libvirt or VMS processes
 
 # Known issues
 Most of the issue we hit so far is with Apparmor, especially with the obsolete virtlet profiles. So running the vm runtime with APPARMOR_ENABLED flag is prefered so you won't need to deal with reset apparmor daemon.
