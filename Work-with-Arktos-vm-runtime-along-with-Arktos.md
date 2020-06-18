@@ -1,18 +1,20 @@
 
 This wiki describe the steps to use the local, standalone runtime deployment for a dev environment, which is simpler than restarting the runtime daemonset with during the runtime code dev and testing time.
 
-1. # Start Arktos onebox with the Arktos-up.sh as usual and delete the virtlet daemonset ( this can be avoid if options added into the Arktos-up.sh to not install the daemonset )
-`root@ip-172-31-11-43:/work/src/github.com/Mirantis/virtlet# kubectl get ds -n kube-system`
-`NAME      DESIRED   CURRENT   READY   UP-TO-DATE   AVAILABLE   NODE SELECTOR   AGE`
-`virtlet   1         1         1       1            1           <none>          5m4s`
-`root@ip-172-31-11-43:/work/src/github.com/Mirantis/virtlet# kubectl delete ds virtlet -n kube-system`
-`daemonset.extensions "virtlet" deleted`
-`root@ip-172-31-11-43:/work/src/github.com/Mirantis/virtlet# kubectl get pods --all-namespaces`
-`NAMESPACE     NAME                        HASHKEY               READY   STATUS    RESTARTS   AGE`
-`kube-system   kube-dns-5d69f5657d-nk94h   6220775309452245499   3/3     Running   0          12m`
-`root@ip-172-31-11-43:/work/src/github.com/Mirantis/virtlet# `
+#### 1. Start Arktos onebox with the Arktos-up.sh as usual and delete the virtlet daemonset 
+This can be avoid if options added into the Arktos-up.sh to not install the daemonset.
 
-2. # Build the vm runtime 
+root@ip-172-31-11-43:/work/src/github.com/Mirantis/virtlet# kubectl get ds -n kube-system
+NAME      DESIRED   CURRENT   READY   UP-TO-DATE   AVAILABLE   NODE SELECTOR   AGE
+virtlet   1         1         1       1            1           <none>          5m4s
+root@ip-172-31-11-43:/work/src/github.com/Mirantis/virtlet# kubectl delete ds virtlet -n kube-system
+daemonset.extensions "virtlet" deleted```
+root@ip-172-31-11-43:/work/src/github.com/Mirantis/virtlet# kubectl get pods --all-namespaces
+NAMESPACE     NAME                        HASHKEY               READY   STATUS    RESTARTS   AGE
+kube-system   kube-dns-5d69f5657d-nk94h   6220775309452245499   3/3     Running   0          12m
+root@ip-172-31-11-43:/work/src/github.com/Mirantis/virtlet# 
+
+#### 2. Build the vm runtime 
 root@ip-172-31-11-43:/work/src/github.com/Mirantis/virtlet# ./build/cmd.sh build
 ...
 After a success build, check the latest runtime image:
@@ -20,12 +22,12 @@ After a success build, check the latest runtime image:
 `REPOSITORY                               TAG                                   IMAGE ID            CREATED             SIZE`
 `arktosstaging/vmruntime                  latest                                84b31e8f0b73        2 minutes ago       1.05GB`
 
-3. # (Optionally) set the env if apparmor files are needed from your repo
+#### 3. (Optionally) set the env if apparmor files are needed from your repo
 `export VIRTLET_DEPLOYMENT_FILES_DIR=/tmp2`
 `export VIRTLET_DEPLOYMENT_FILES_SRC=https://raw.githubusercontent.com/yb01/arktos-vm-runtime/cgroupwork/deploy`
 `export APPARMOR_ENABLED=true`
 
-4. # Start the runtime docker containers
+#### 4. Start the runtime docker containers
 `./deploy/SetupVmruntime.sh start`
 `root@ip-172-31-11-43:/work/src/github.com/Mirantis/virtlet# docker ps`
 `CONTAINER ID        IMAGE                            COMMAND                  CREATED             STATUS              PORTS               NAMES`
@@ -34,7 +36,7 @@ After a success build, check the latest runtime image:
 `de0f74087747        arktosstaging/vmruntime:latest   "/bin/bash -c '/vms.…"   3 seconds ago       Up 3 seconds                            vmruntime_vms`
 `b07de4ec5782        virtlet_build:latest             "/bin/bash -c 'mount…"   49 minutes ago      Up 49 minutes                           virtlet-build`
 
-5. # Runtime log files
+#### 5. Runtime log files
 All runtime log files ( virtlet.log, libvirt.log and vms.log ) are redirected to /var/log/virtlet folder. for example, this is the content for /var/log/virtlet/virtlet.log:
 `2020-06-18T07:08:33Z START VIRTLET LOG FILE`
 `I0618 07:09:00.605779     530 interface.go:360] Looking for default routes with IPv4 addresses`
@@ -60,7 +62,7 @@ All runtime log files ( virtlet.log, libvirt.log and vms.log ) are redirected to
 `{}`
 `I0618 07:10:53.927061     530 grpc.go:119] LEAVE: /runtime.v1alpha2.RuntimeService/Status()`
 
-6. # Create a test VM
+#### 6. Create a test VM
 `root@ip-172-31-11-43:/var/log/virtlet# kubectl create -f /vm_default.yaml `
 `pod/vmdefault created`
 `root@ip-172-31-11-43:/var/log/virtlet# kubectl get pod -w`
