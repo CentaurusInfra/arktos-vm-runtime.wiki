@@ -1,9 +1,12 @@
-## Context
+## Context and use cases
 
+## Key VM computing resources
 
-## Cgroup layout
+## Resource configuration metadata and flow from Kubelet to libvirt Domain
 
-## Resource metadata and flow from Kubelet to Libvirt
+## Resource control
+
+#### Cgroup layout
 
 #### Type conversions
 There are a few data struct that handles, transports or stores the resource info as metadata in Kubernetes, VM runtime and LibvirD. It is important to list here so during conversion the data will not be truncated.
