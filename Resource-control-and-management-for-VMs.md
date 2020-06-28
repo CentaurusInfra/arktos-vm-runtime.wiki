@@ -3,6 +3,36 @@
 ## Key VM computing resources
 
 ## Resource configuration metadata and flow from Kubelet to libvirt Domain
+The resource configurations are transitted in this flow:
+Kubelet->CRI LinuxContainerResource & LinuxResource -> VmConfig -> VMSettings -> VM domain in Libvirt.
+
+During VM creation ( CreateContainer flow in CRI ), the CpuQuota is divided by the number of VCPUs when define the VM domain's CPUTune structure.
+
+    settings := domainSettings{
+		domainUUID: domainUUID,
+		// Note: using only first 13 characters because libvirt has an issue with handling
+		// long path names for qemu monitor socket
+		domainName:  "virtlet-" + domainUUID[:13] + "-" + config.Name,
+		netFdKey:    netFdKey,
+		vcpuNum:     config.ParsedAnnotations.VCPUCount,
+		memory:      int(config.MemoryLimitInBytes),
+		cpuShares:   uint(config.CPUShares),
+		cpuPeriod:   uint64(config.CPUPeriod),
+		enableSriov: v.config.EnableSriov,
+		// CPU bandwidth limits for domains are actually set equal per
+		// each vCPU by libvirt. Thus, to limit overall VM's CPU
+		// threads consumption by the value from the pod definition
+		// we need to perform this division
+		cpuQuota:   config.CPUQuota / int64(config.ParsedAnnotations.VCPUCount),
+		memoryUnit: "b",
+		useKvm:     !v.config.DisableKVM,
+		cpuModel:   cpuModel,
+		systemUUID: config.ParsedAnnotations.SystemUUID,
+	}
+	if settings.memory == 0 {
+		settings.memory = defaultMemory
+		settings.memoryUnit = defaultMemoryUnit
+	}
 
 ## Resource control
 
