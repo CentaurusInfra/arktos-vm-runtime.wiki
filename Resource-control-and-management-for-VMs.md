@@ -16,6 +16,6 @@ There are a few data struct that handles, transports or stores the resource info
 |vcpus	|int64	|-	                      |-	              |-	              |int	              |domainVcpu.Value, int
 |cpuShares|-	|int64, default 0	      |LinuxCPU.Shares, *uint64|Int64	              |uint |domainCpuTuneShares.Value |uint
 |cpuQuota |-	|Int64, default 0.            |LinuxCPU.Quota, *int64	|Int64	|int64	|domainCPUTTuneQuota.Value |int64
-|cpuPeriod|-	|Int64, default 0.            |LinuxCPU.Period, *int64	|Int64	|Uint64	|domainCPUTunePeriod.Value |uint64
+|cpuPeriod|-	|Int64, default 0.            |LinuxCPU.Period, *uint64	|Int64	|Uint64	|domainCPUTunePeriod.Value |uint64
 |Memory	| Int64	|Int64 InBytes, default 0.    |LinuxMemory.Limit *int64, inBytes|Int64	|Int, with Unit def	|domainMemory.Value uint
 	
