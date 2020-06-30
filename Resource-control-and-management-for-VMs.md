@@ -345,10 +345,111 @@ and LibvirD. It is important to list here so during conversion the data will not
 |Memory	| Int64	|Int64 InBytes, default 0.    |LinuxMemory.Limit *int64, inBytes|Int64	|Int, with Unit def	|domainMemory.Value uint
 	
 ##### Compute resource calculation
-To be added
+The resource calculation involves in both side in node agent's kuberuntime package  and the runtime service
+Convert from Pod spec resource to LinuxContainerResource, this can be found in the kuberuntime_container_linux.go file:
 
+    func (m *kubeGenericRuntimeManager) generateLinuxContainerResources(pod *v1.Pod, container *v1.Container) *runtimeapi.LinuxContainerResources {
+	linuxContainerResources := &runtimeapi.LinuxContainerResources{}
+
+	// set linux container resources
+	var cpuShares int64
+	cpuRequest := container.Resources.Requests.Cpu()
+	if utilfeature.DefaultFeatureGate.Enabled(kubefeatures.InPlacePodVerticalScaling) {
+		cpuRequest = container.ResourcesAllocated.Cpu()
+	}
+	cpuLimit := container.Resources.Limits.Cpu()
+	memoryLimit := container.Resources.Limits.Memory().Value()
+	oomScoreAdj := int64(qos.GetContainerOOMScoreAdjust(pod, container,
+		int64(m.machineInfo.MemoryCapacity)))
+	// If request is not specified, but limit is, we want request to default to limit.
+	// API server does this for new containers, but we repeat this logic in Kubelet
+	// for containers running on existing Kubernetes clusters.
+	if cpuRequest.IsZero() && !cpuLimit.IsZero() {
+		cpuShares = milliCPUToShares(cpuLimit.MilliValue())
+	} else {
+		// if cpuRequest.Amount is nil, then milliCPUToShares will return the minimal number
+		// of CPU shares.
+		cpuShares = milliCPUToShares(cpuRequest.MilliValue())
+	}
+	linuxContainerResources.CpuShares = cpuShares
+	if memoryLimit != 0 {
+		linuxContainerResources.MemoryLimitInBytes = memoryLimit
+	}
+	// Set OOM score of the container based on qos policy. Processes in lower-priority pods should
+	// be killed first if the system runs out of memory.
+	linuxContainerResources.OomScoreAdj = oomScoreAdj
+
+	if m.cpuCFSQuota {
+		// if cpuLimit.Amount is nil, then the appropriate default value is returned
+		// to allow full usage of cpu resource.
+		cpuPeriod := int64(quotaPeriod)
+		if utilfeature.DefaultFeatureGate.Enabled(kubefeatures.CPUCFSQuotaPeriod) {
+			cpuPeriod = int64(m.cpuCFSQuotaPeriod.Duration / time.Microsecond)
+		}
+		cpuQuota := milliCPUToQuota(cpuLimit.MilliValue(), cpuPeriod)
+		linuxContainerResources.CpuQuota = cpuQuota
+		linuxContainerResources.CpuPeriod = cpuPeriod
+	}
+	return linuxContainerResources
+}
+
+And in Arktos-vm-runtime:
+Construct the VMConfig struct, in manager/cri.go file, function GetVMConfig() function:
+
+	if linuxCfg := in.Config.Linux; linuxCfg != nil && linuxCfg.Resources != nil {
+		res := linuxCfg.Resources
+		r.MemoryLimitInBytes = res.MemoryLimitInBytes
+		r.CPUShares = res.CpuShares
+		r.CPUPeriod = res.CpuPeriod
+		r.CPUQuota = res.CpuQuota
+	}
+Construct the DomainSettings struct and create domain definition in libvirtTools/virtualization.go file, CreateContainer() function:
+    
+    settings := domainSettings{
+		domainUUID: domainUUID,
+		// Note: using only first 13 characters because libvirt has an issue with handling
+		// long path names for qemu monitor socket
+		domainName:  "virtlet-" + domainUUID[:13] + "-" + config.Name,
+		netFdKey:    netFdKey,
+		vcpuNum:     config.ParsedAnnotations.VCPUCount,
+		memory:      int(config.MemoryLimitInBytes/KiValue),
+		memoryUnit:  defaultMemoryUnit,
+		cpuShares:   uint(config.CPUShares),
+		cpuPeriod:   uint64(config.CPUPeriod),
+		enableSriov: v.config.EnableSriov,
+		// CPU bandwidth limits for domains are actually set equal per
+		// each vCPU by libvirt. Thus, to limit overall VM's CPU
+		// threads consumption by the value from the pod definition
+		// we need to perform this division
+		cpuQuota:   config.CPUQuota / int64(config.ParsedAnnotations.VCPUCount),
+		useKvm:     !v.config.DisableKVM,
+		cpuModel:   cpuModel,
+		systemUUID: config.ParsedAnnotations.SystemUUID,
+	}
+	if settings.memory == 0 {
+		settings.memory = defaultMemory
+		settings.memoryUnit = defaultMemoryUnit
+	}
+
+	domainDef := settings.createDomain(config)
+
+       
 ##### Keep metadata in-sync
-To be added
+The Arktos-vm-runtime service has to handle three pieces metadata, VM cgroup, VMconfig, and libvirt domain definition, and ensure they are insync when they were used.
+
+All three of them were persisted in different stores, cgroup in files, VMconfig in runtime's metadata store and domain definition in the Libvirt metadata store. it is runtime's responsibility to keep them in sync.
+
+when VM resource is created or updated, cgroup, vmconfig, domain definition are persisted in such order:
+
+1. update cgroup
+2. update VMResources( vmconfig and domainDef)
+
+if updateResource failed, then rollback the cgroup update and return error
+
+During UpdateVmResources(), no rollback is enforced, however, ContainerStatus() function will sync up the vmconfig and domain definition if they are out of sync.
+
+
+
 
 ## Resource control
 
